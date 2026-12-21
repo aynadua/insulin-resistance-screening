@@ -1,95 +1,77 @@
-# Insulin resistance screening without an insulin assay
+# Insulin Resistance Screening (NHANES)
 
-Estimate insulin resistance from measurements a patient already has, using
-real NHANES data, and check the result against the clinical indices a
-physician would otherwise use.
+> ⚠️ Research / methods project on public survey data. **Not a medical device.** Don't use it for clinical decisions.
 
-A gradient boosting model on age, anthropometrics, a lipid panel, fasting
-glucose, HbA1c, blood pressure and ALT reaches **AUROC 0.869**, against
-**0.806** for waist circumference alone and **0.744** for the
-triglyceride-glucose index. The gain is statistically unambiguous, and the
-model holds up on a survey wave it never saw.
+Can we flag insulin resistance **without** ordering a fasting insulin test, using only the things already in a typical patient's chart?
 
-**This is not a medical device and must not be used to make clinical
-decisions.** It is a methods demonstration on public survey data.
+This repo tries to answer that with real NHANES data (2013–2018). A gradient boosting model on age, body measurements, lipids, fasting glucose, HbA1c, blood pressure and ALT gets:
+
+| | AUROC |
+|---|---:|
+| **This model** | **0.869** |
+| Waist circumference alone | 0.806 |
+| TyG index | 0.744 |
+
+It also holds up when tested on a survey wave it never trained on.
 
 ![AUROC](reports/auroc.png)
 
 ---
 
-## Why this problem is shaped the way it is
+## Contents
 
-Insulin resistance precedes type 2 diabetes by years, and that window is when
-intervention works. Measuring it properly needs a hyperinsulinaemic-euglycaemic
-clamp: two intravenous lines and several hours. The clamp is the reference
-standard and is used essentially only in research.
+1. [Background](#1-background)
+2. [Results](#2-results)
+3. [Survey design details](#3-survey-design-details)
+4. [Cohort](#4-cohort)
+5. [Choosing a HOMA-IR cut-off](#5-choosing-a-homa-ir-cut-off)
+6. [How to run](#6-how-to-run)
+7. [Limitations](#7-limitations)
 
-So practice uses HOMA-IR, which is arithmetic on a fasting blood draw:
+---
 
-    HOMA-IR = fasting insulin (uU/mL) * fasting glucose (mg/dL) / 405
+## 1. Background
 
-That still needs a **fasting insulin assay**, which is expensive, is not
-standardised between laboratories, and is almost never ordered in routine
-care. Hence the actual question: how well can insulin resistance be estimated
-*without* measuring insulin, from a panel that already exists in the chart?
+Insulin resistance shows up years before type 2 diabetes, and that's the window where lifestyle changes work best. The gold-standard measurement (the hyperinsulinaemic-euglycaemic clamp) takes two IV lines and several hours, so it's basically research-only.
 
-That framing also sets the honesty constraint for the whole project. The label
-here is derived from insulin, so a model given insulin as an input would be
-inverting a formula, would score near-perfectly, and would be useless. The
-test suite asserts that insulin never reaches the feature matrix.
+In practice doctors use HOMA-IR:
 
-## Results
+```
+HOMA-IR = fasting insulin (uU/mL) × fasting glucose (mg/dL) / 405
+```
 
-NHANES 2013-2014, 2015-2016 and 2017-2018 pooled. 5,750 adults. Insulin
-resistance defined as HOMA-IR >= 2.5, survey-weighted prevalence 42.7%.
-Five-fold cross-validated, every metric survey-weighted.
+That still needs a fasting insulin assay, which is expensive, isn't standardised across labs, and rarely gets ordered. So the question here is how well we can estimate it without insulin.
+
+**Insulin is never used as an input.** The label is computed from insulin, so feeding it in would just mean re-deriving a formula and getting a perfect (useless) score. There's a test that fails if insulin ever reaches the feature matrix.
+
+## 2. Results
+
+**Setup:** NHANES 2013–14, 2015–16 and 2017–18 pooled, 5,750 adults. Label is HOMA-IR ≥ 2.5 (survey-weighted prevalence 42.7%). 5-fold CV, and every metric is survey-weighted.
 
 | Model | AUROC | Sens @ 90% spec | Spec @ 90% sens | Brier |
 |---|---:|---:|---:|---:|
 | **Gradient boosting (no insulin)** | **0.869** | **0.631** | **0.621** | **0.146** |
-| Waist circumference alone | 0.806 | 0.477 | 0.475 | n/a |
-| BMI alone | 0.803 | 0.471 | 0.465 | n/a |
-| TyG index | 0.744 | 0.351 | 0.373 | n/a |
-| Fasting glucose alone | 0.743 | 0.362 | 0.349 | n/a |
-| TG/HDL ratio | 0.737 | 0.331 | 0.381 | n/a |
+| Waist circumference alone | 0.806 | 0.477 | 0.475 | - |
+| BMI alone | 0.803 | 0.471 | 0.465 | - |
+| TyG index | 0.744 | 0.351 | 0.373 | - |
+| Fasting glucose alone | 0.743 | 0.362 | 0.349 | - |
+| TG/HDL ratio | 0.737 | 0.331 | 0.381 | - |
 
-Paired bootstrap over 1,000 resamples:
+**Is the gap real?** Paired bootstrap, 1,000 resamples:
 
-| Comparison | Delta AUROC | 95% CI | P(better) |
+| Comparison | Δ AUROC | 95% CI | P(better) |
 |---|---:|---|---:|
-| model vs waist alone | +0.062 | [+0.051, +0.073] | 1.000 |
-| model vs BMI alone | +0.066 | [+0.055, +0.077] | 1.000 |
-| model vs TyG index | +0.125 | [+0.109, +0.141] | 1.000 |
+| model vs waist | +0.062 | [+0.051, +0.073] | 1.000 |
+| model vs BMI | +0.066 | [+0.055, +0.077] | 1.000 |
+| model vs TyG | +0.125 | [+0.109, +0.141] | 1.000 |
 
-Accuracy is not reported anywhere above, deliberately. At 42.7% prevalence a
-model that answers "no" to everyone scores 57%, which tells a clinician
-nothing. What matters is ranking (AUROC), a usable operating point
-(sensitivity at fixed specificity), whether the number means what it says
-(calibration), and whether acting on it beats the alternatives (net benefit).
+I left accuracy out on purpose. With 42.7% prevalence, predicting "no" for everyone already gets 57%, which tells you nothing.
 
-### Three things in that table worth reading
+### Key takeaways
 
-#### A tape measure beats a lipid-panel index
-
-Waist circumference alone scores
-0.806 against TyG's 0.744. That ordering is not an artefact of this cohort: it
-is what the literature finds too, and it is a useful thing to know before
-ordering bloods. The learned model earns its place by beating waist, not by
-beating a weak baseline.
-
-#### Sensitivity is where the real gain is
-
-The AUROC gap over waist is 0.06,
-which sounds modest. At a usable operating point it is the difference between
-catching 63% and 48% of resistant patients at the same 90% specificity. For a
-screening test that difference is the whole point, and it is invisible in the
-AUROC column.
-
-#### It generalises to a survey wave it never saw
-
-Training on two cycles and
-testing on the third gives essentially the same number as random
-cross-validation, which is the stronger claim of the two:
+- **A tape measure beats TyG** (0.806 vs 0.744). The literature finds the same thing. So the model needs to beat waist circumference, not a weak index, to be worth anything.
+- **The gain shows up mainly as sensitivity.** 0.06 AUROC over waist sounds small, but at 90% specificity it means catching **63% instead of 48%** of resistant patients.
+- **It generalises across survey waves.** Train on two cycles and test on the third:
 
 | Tested on | n | Model | Waist | TyG |
 |---|---:|---:|---:|---:|
@@ -98,73 +80,38 @@ cross-validation, which is the stronger claim of the two:
 | 2017-2018 | 1,860 | 0.861 | 0.792 | 0.732 |
 | **mean** | | **0.871** | 0.806 | 0.744 |
 
-### Calibration and decision curve
+### Calibration
 
-A screening score has to mean something, not merely rank well. Predicted
-against observed risk tracks closely across the whole range, with a maximum
-gap of 0.042:
+Predicted risk lines up well with observed risk (max gap 0.042):
 
 | Predicted | 0.03 | 0.11 | 0.30 | 0.62 | 0.87 | 0.95 |
 |---|---:|---:|---:|---:|---:|---:|
 | **Observed** | 0.03 | 0.14 | 0.33 | 0.58 | 0.85 | 0.94 |
 
-Decision curve analysis answers the question a clinician actually has: is
-acting on this better than treating everybody or nobody? Net benefit, higher
-is better:
+![calibration](reports/calibration.png)
 
-| Threshold probability | Model | Treat everyone | Treat nobody |
+### Decision curve (net benefit, higher is better)
+
+| Threshold | Model | Treat everyone | Treat nobody |
 |---:|---:|---:|---:|
 | 0.20 | 0.330 | 0.284 | 0 |
 | 0.30 | 0.294 | 0.182 | 0 |
 | 0.40 | 0.252 | 0.046 | 0 |
 | 0.50 | 0.215 | -0.145 | 0 |
 
-The model is the better strategy at every threshold, and the margin widens as
-the threshold rises, which is the regime where intervention is costly enough
-that you want to target it.
+The model beats both defaults at every threshold, and the margin grows as the threshold goes up.
 
-![calibration](reports/calibration.png)
+## 3. Survey design details
 
-## Getting the survey design right
+NHANES is a stratified, multistage sample, not a simple random one. Three details made a real difference:
 
-NHANES is a complex, multistage, stratified probability sample, not a simple
-random sample of the United States. Three consequences, each of which silently
-corrupts results when ignored.
+**a) The fasting subsample has its own weight.** Glucose, insulin and triglycerides are only measured in the morning fasting group (about a third of people), which uses `WTSAF2YR`. Using the general exam weight `WTMEC2YR` is a common mistake. In this data the weighted vs unweighted prevalence is 42.7% vs 44.8%.
 
-#### The fasting subsample has its own weight
+**b) Pooled cycles need rescaled weights.** CDC's rule for combining k two-year cycles is to divide each weight by k. If you skip that, the implied population comes out 3× too big.
 
-Glucose, insulin and
-triglycerides are measured only in participants examined in the morning after
-an overnight fast, roughly a third of the sample. That subsample carries
-`WTSAF2YR`. Reaching for the general examination weight `WTMEC2YR` is the
-standard mistake. Here the weighted and unweighted prevalence differ by 2.1
-points (42.7% against 44.8%), and only the weighted figure describes the
-population.
+**c) Design variables affect standard errors.** `SDMVPSU` and `SDMVSTRA` encode clustering and stratification. People from the same cluster are similar, so naive SEs come out too small.
 
-#### Pooled cycles need rescaled weights
-
-CDC's guidance for combining k
-two-year cycles is to divide the two-year weight by k. Skip it and the implied
-population comes out three times too large.
-
-#### The design variables matter for standard errors
-
-`SDMVPSU` and `SDMVSTRA`
-describe clustering and stratification, and people sampled from the same
-cluster resemble each other, so a naive standard error is too small.
-
-### The assay discontinuity, enforced in code
-
-NHANES measured serum insulin on a Roche Elecsys 2010 through 2011-2012 and on
-a Tosoh AIA-900 from 2013-2014 onward. From CDC's own documentation of the
-237-specimen crossover study:
-
-> The Roche insulin method arithmetic mean was 11.3% higher than the Tosoh
-> method mean (16.01 vs. 14.39 uU/mL)
-
-Pooling across that boundary without applying CDC's conversion shifts every
-insulin-derived quantity, HOMA-IR included, and nothing about the resulting
-cohort looks wrong. So the loader refuses:
+**d) The insulin assay changed.** NHANES used a Roche Elecsys 2010 up to 2011–12 and a Tosoh AIA-900 from 2013–14. CDC's crossover study (237 specimens) found the Roche mean 11.3% higher (16.01 vs 14.39 uU/mL). Mixing the two without CDC's conversion quietly shifts every HOMA-IR value, so the loader refuses to do it:
 
 ```python
 >>> load_cycles(("2011-2012", "2017-2018"))
@@ -174,13 +121,7 @@ mean 11.3% above Tosoh (16.01 vs 14.39 uU/mL), so pooling without applying
 CDC's conversion biases HOMA-IR and every other insulin-derived value.
 ```
 
-Each cycle carries its assay as metadata, and the default pooling is verified
-by test to stay on one side of the break.
-
-## The cohort
-
-Every exclusion is a clinical judgement, so each is named and counted rather
-than buried in a chain of boolean masks:
+## 4. Cohort
 
 ```
    29400  pooled NHANES participants
@@ -192,17 +133,15 @@ than buried in a chain of boolean masks:
     5750  complete on required measurements           (-418)
 ```
 
-Pregnancy induces insulin resistance physiologically, to divert glucose to the
-fetus, so those women are not pathologically resistant. Anyone already
-diagnosed does not need screening, which is what this is for. Anyone injecting
-insulin has a fasting insulin that reflects their last injection rather than
-their pancreas, which makes HOMA-IR meaningless rather than merely noisy.
+Why these exclusions:
 
-## HOMA-IR has no natural cut-point
+- **Pregnancy** causes physiological insulin resistance, which isn't the same thing as the pathological kind.
+- **Diagnosed diabetes:** they don't need screening.
+- **Insulin users:** their fasting insulin reflects the last injection, so HOMA-IR is meaningless for them.
 
-Published thresholds range from about 2.0 to 3.8 depending on the cohort's
-ancestry, age and adiposity, because the index has no absolute scale: it is
-calibrated against whatever distribution it was derived in.
+## 5. Choosing a HOMA-IR cut-off
+
+There's no universal cut-off. Published values range from about 2.0 to 3.8 depending on the population:
 
 | Threshold | Weighted prevalence | Derived in |
 |---:|---:|---|
@@ -210,79 +149,51 @@ calibrated against whatever distribution it was derived in.
 | 2.73 | 38.2% | US adults, NHANES III non-diabetic |
 | 3.80 | 23.4% | European adults, upper quartile |
 
-The same population is 43% or 23% resistant depending on whose cut-off you
-quote. Thresholds are therefore stored with the population they came from, and
-the headline threshold is a parameter rather than a constant.
+So the same people are 43% or 23% "resistant" depending on which paper you follow. Thresholds are stored with their source population, and the headline one is a parameter.
 
 ![HOMA-IR distribution](reports/homa_distribution.png)
 
-## Reproducing
+## 6. How to run
 
 ```bash
 pip install -e ".[dev]"
-```
-
-```bash
 make all
 ```
 
-Downloads the three NHANES cycles (~40 MB), builds the cohort, runs the
-cross-validated and temporal evaluations with the bootstrap, fits the final
-model and writes `reports/`. A few minutes on a CPU. No GPU.
+This downloads the three NHANES cycles (~40 MB), builds the cohort, runs CV + temporal evaluation + bootstrap, fits the final model and writes `reports/`. It takes a few minutes on a CPU.
 
 ```bash
-irisk cohort          # participant flow and weighted prevalence
-irisk evaluate        # the full comparison table
-pytest                # 40 tests
+irisk cohort      # participant flow + weighted prevalence
+irisk evaluate    # full comparison table
+pytest            # 40 tests
 ```
-
-## Honest limits
-
-- Cross-sectional, so nothing here is prediction. NHANES measures
-  everything at one visit. This estimates concurrent insulin resistance; it
-  says nothing about who will become resistant, which is the clinically
-  valuable question and needs a cohort followed over time.
-- The label is a surrogate of a surrogate. HOMA-IR is itself validated
-  against the clamp with correlations around 0.6 to 0.8, so the ceiling here
-  is agreement with HOMA-IR, not with insulin resistance as a clamp would
-  measure it.
-- US population only, and that is not a detail. Insulin resistance at a
-  given BMI differs substantially by ancestry, notably being higher in South
-  Asian populations at lower BMI. A model fitted on NHANES and applied in
-  Pakistan would likely under-detect. Checking subgroup performance before
-  using this anywhere is not optional.
-- Fasting glucose is a predictor and is also in the label. It appears in
-  both HOMA-IR and the feature set, which inflates performance relative to a
-  model using no glucose at all. This is defensible, since fasting glucose is
-  routinely available and the expensive measurement being avoided is insulin,
-  but it is not a clean separation and the number should be read with that in
-  mind.
-- No external validation. Every number comes from NHANES. Validation on an
-  independent cohort is the next thing this needs, and it has not been done.
-
-## Layout
 
 ```
 src/irisk/
-  indices.py   HOMA-IR, QUICKI, TyG, TG/HDL, with explicit units
+  indices.py   HOMA-IR, QUICKI, TyG, TG/HDL (explicit units)
   nhanes.py    download, pooling, weight rescaling, assay guard
-  cohort.py    exclusions with a counted participant flow
-  model.py     gradient boosting and the clinical index baselines
+  cohort.py    exclusions with counted participant flow
+  model.py     gradient boosting + clinical index baselines
   evaluate.py  weighted AUROC, operating points, calibration, net benefit
   plots.py     figures
   cli.py       `irisk <stage>`
-tests/         40 tests, including the insulin-leakage guard
+tests/         40 tests, incl. the insulin-leakage guard
 ```
+
+## 7. Limitations
+
+- **Cross-sectional data.** NHANES measures everything in one visit, so this estimates *current* insulin resistance. It can't predict who will *become* resistant. That needs longitudinal data.
+- **The label is a proxy of a proxy.** HOMA-IR correlates around 0.6–0.8 with the clamp, so the best this can do is agree with HOMA-IR.
+- **US population only.** At a given BMI, insulin resistance varies a lot by ancestry. It's notably higher in South Asians at lower BMI. Applied in Pakistan, this model would probably under-detect, so subgroup checks would come first.
+- **Fasting glucose is in both the features and the label.** That inflates performance somewhat. I think it's defensible because glucose is routinely available and insulin is the expensive part we're trying to avoid, but keep it in mind.
+- **No external validation yet.** Everything here is NHANES.
 
 ## References
 
 - Matthews et al., *Homeostasis model assessment*, Diabetologia, 1985.
 - Katz et al., *QUICKI*, J Clin Endocrinol Metab, 2000.
-- Simental-Mendia et al., *The product of fasting glucose and triglycerides*,
-  Metab Syndr Relat Disord, 2008.
+- Simental-Mendia et al., *The product of fasting glucose and triglycerides*, Metab Syndr Relat Disord, 2008.
 - Vickers & Elkin, *Decision curve analysis*, Med Decis Making, 2006.
 - CDC, *NHANES analytic guidelines* and the INS component documentation.
 
-## Licence
-
-MIT.
+License: MIT

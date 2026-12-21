@@ -1,23 +1,11 @@
-"""Clinical surrogate indices for insulin resistance.
+"""Clinical surrogate indices for insulin resistance (HOMA-IR, QUICKI, TyG, TG/HDL).
 
-Insulin resistance is properly measured with a hyperinsulinaemic-euglycaemic
-clamp: infuse insulin, infuse glucose to hold blood sugar steady, and read off
-how much glucose it took. It is the reference standard and it is also a
-multi-hour procedure with two intravenous lines, so it is used in research and
-essentially never in clinic.
+The gold standard is the clamp, which takes hours and two IV lines. These
+indices are fasting-blood-draw approximations and are the baselines to beat.
 
-Everything below is a surrogate: an arithmetic combination of a fasting blood
-draw that correlates with the clamp well enough to be useful at population
-scale. They are the baselines any model in this repo has to beat, and they are
-not weak. HOMA-IR has been validated against the clamp in thousands of
-subjects across decades.
-
-UNITS ARE THE MAIN HAZARD HERE. The same index has different constants
-depending on whether glucose is reported in mg/dL (United States) or mmol/L
-(most of the rest of the world), and the two differ by a factor of 18.
-Substituting one for the other does not raise an error, it silently moves
-HOMA-IR by 18x. Every function below takes an explicit unit and converts, and
-there is no positional path that lets a caller skip the question.
+!! UNITS !!  Glucose in mg/dL (US) vs mmol/L (most other places) differs by 18x,
+and mixing them up won't error, it just shifts HOMA-IR by 18x. Every function
+takes an explicit unit argument.
 """
 
 from __future__ import annotations

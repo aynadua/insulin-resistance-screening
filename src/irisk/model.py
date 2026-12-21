@@ -1,18 +1,11 @@
-"""The screening model, and the clinical indices it has to beat.
+"""Screening model + clinical index baselines.
 
-Gradient boosting on routinely available measurements: age, sex,
-anthropometrics, a lipid panel, fasting glucose, HbA1c, blood pressure and
-ALT. Fasting insulin is deliberately excluded. The label is derived from
-insulin, so a model allowed to see it would be inverting a formula rather
-than learning anything, and the clinical point is to estimate insulin
-resistance for the large majority of patients who will never have an insulin
-assay ordered.
+Gradient boosting on age, sex, body measurements, lipids, fasting glucose,
+HbA1c, BP and ALT. Insulin is NOT an input: the label comes from insulin, so
+using it would just re-derive the formula.
 
-Validation is by cycle, not at random. Training on 2013-2016 and testing on
-2017-2018 asks whether the model still works on a survey wave collected
-later, under a different sampling frame, with a population whose obesity
-distribution has shifted. A random split over pooled cycles would answer an
-easier question and report a better number.
+Also validated by survey cycle (train on earlier waves, test on a later one),
+which is harder than a random split.
 """
 
 from __future__ import annotations

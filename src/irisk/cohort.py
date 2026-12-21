@@ -1,29 +1,12 @@
-"""Turning pooled NHANES records into an analysis cohort.
+"""Build the analysis cohort from pooled NHANES.
 
-Every exclusion is a clinical judgement, so each one is named, counted and
-reported rather than buried in a chain of boolean masks. The resulting
-:class:`CohortReport` is the equivalent of the participant flow diagram a
-clinical paper is expected to publish.
+Each exclusion is named and counted (CohortReport = participant flow diagram).
 
-Why each exclusion exists:
-
-Adults only. HOMA-IR thresholds in children differ substantially and track
-pubertal stage, so a single cut-off applied across ages misclassifies
-adolescents.
-
-Not pregnant. Pregnancy induces physiological insulin resistance by design,
-to divert glucose to the fetus. Those women are not pathologically resistant
-and including them conflates two different things.
-
-No diagnosed diabetes, and not taking insulin. Both matter and for different
-reasons. Someone already diagnosed does not need screening, which is what
-this model is for. Someone injecting insulin has a fasting insulin
-measurement that reflects their last injection rather than their pancreas, so
-HOMA-IR is not merely noisy for them, it is meaningless.
-
-Complete predictors. Requiring the full set keeps the comparison against the
-clinical indices honest, since those indices cannot be computed on a partial
-lipid panel either.
+- adults only: HOMA-IR cut-offs differ in children/adolescents
+- not pregnant: pregnancy causes physiological insulin resistance
+- no diagnosed diabetes: they don't need screening
+- not on insulin: fasting insulin reflects the injection, so HOMA-IR is meaningless
+- complete predictors: the clinical indices need the full panel too
 """
 
 from __future__ import annotations

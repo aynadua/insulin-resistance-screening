@@ -1,35 +1,13 @@
-"""Evaluation for a screening model, which is not the same as for a classifier.
+"""Screening metrics (accuracy isn't useful here).
 
-Accuracy is close to useless here. With insulin resistance at roughly 40%
-prevalence, a model that answers "no" to everyone scores 60%, and a model
-that answers "yes" to everyone scores 40%. Neither helps a clinician.
+At ~40% prevalence, "always no" already gets ~60% accuracy. What we report:
 
-What a screening test is judged on:
+- AUROC: ranking quality, threshold-free
+- operating points: sensitivity at fixed specificity and vice versa
+- calibration: does predicted 30% mean ~30% observed?
+- net benefit (decision curve): better than treating everyone / no one?
 
-Discrimination, by AUROC, which is the probability the model ranks a randomly
-chosen resistant person above a randomly chosen sensitive one. It is
-threshold-free and prevalence-independent, which makes it the right summary
-and also means it cannot tell you whether the test is usable.
-
-Operating points. A real test runs at a chosen threshold, so sensitivity at a
-fixed specificity (and the converse) is what determines whether it can be
-deployed. A screening test that misses half the cases is not redeemed by a
-good AUROC.
-
-Calibration. If the model says 30%, about 30% of those people should be
-resistant. An uncalibrated model can discriminate perfectly and still be
-unusable for a decision, because the number it emits does not mean what it
-appears to mean.
-
-Net benefit, via decision curve analysis. This is the one that answers the
-question a clinician actually has: is acting on this model better than
-treating everybody, or nobody? It weighs true positives against false
-positives at the threshold probability where a reasonable person would switch
-from watchful waiting to intervening.
-
-Every metric takes survey weights, because the estimate being made is about
-the United States population and not about the people who happened to be
-sampled.
+All metrics are survey-weighted, since the estimate is about the US population.
 """
 
 from __future__ import annotations

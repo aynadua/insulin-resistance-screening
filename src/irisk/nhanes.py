@@ -1,32 +1,14 @@
-"""Loading NHANES into an insulin-resistance analysis cohort.
+"""NHANES loading for the insulin-resistance cohort.
 
-NHANES is a complex, multistage, stratified probability sample, not a simple
-random sample of the United States. Three consequences drive everything here,
-and getting any of them wrong produces numbers that look fine and are wrong.
+NHANES isn't a simple random sample, so:
 
-**The fasting subsample has its own weight.** Glucose, insulin and
-triglycerides are measured only in participants examined in the morning
-session after an overnight fast, which is roughly a third of the sample. That
-subsample has its own weight, ``WTSAF2YR``. Using the general examination
-weight ``WTMEC2YR`` instead is the standard mistake, and it biases every
-population estimate because the fasting subsample is not a random subset.
+- fasting subsample (glucose, insulin, TG) uses WTSAF2YR, not WTMEC2YR
+- pooling k cycles: divide weights by k
+- SDMVPSU / SDMVSTRA needed for correct standard errors
 
-**Pooled cycles need rescaled weights.** CDC's guidance for combining k
-two-year cycles is to divide the two-year weight by k, otherwise the pooled
-population total comes out k times too large.
-
-**Standard errors need the design variables.** ``SDMVPSU`` and ``SDMVSTRA``
-describe the clustering and stratification. Ignoring them and computing a
-naive standard error understates it, often by a lot, because people in the
-same sampled cluster resemble each other.
-
-There is also an assay discontinuity, handled by :func:`load_cycles` refusing
-to cross it. NHANES measured serum insulin on a Roche Elecsys 2010 through
-2011-2012 and on a Tosoh AIA-900 from 2013-2014. CDC's crossover study on 237
-specimens found the Roche mean ran 11.3% higher than Tosoh (16.01 against
-14.39 uU/mL). Pooling across that break without applying CDC's conversion
-silently shifts every insulin-derived quantity, HOMA-IR included, so the
-loader treats it as an error rather than a footnote.
+Insulin assay changed: Roche Elecsys 2010 up to 2011-2012, Tosoh AIA-900 from
+2013-2014. CDC's crossover (237 specimens) found Roche 11.3% higher
+(16.01 vs 14.39 uU/mL). load_cycles() raises if you try to pool across it.
 """
 
 from __future__ import annotations
