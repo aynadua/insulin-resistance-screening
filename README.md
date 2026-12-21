@@ -1,6 +1,6 @@
 # Insulin Resistance Screening (NHANES)
 
-> ⚠️ Research / methods project on public survey data. **Not a medical device.** Don't use it for clinical decisions.
+> **Note:** research / methods project on public survey data. **Not a medical device.** Don't use it for clinical decisions.
 
 Can we flag insulin resistance **without** ordering a fasting insulin test, using only the things already in a typical patient's chart?
 
